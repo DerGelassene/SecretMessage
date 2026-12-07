@@ -76,12 +76,42 @@
     animation: pulse 1.6s ease-in-out infinite;
   }
   @keyframes pulse { 50% { transform: scale(0.6); opacity: 0.5; } }
+
+  main { opacity: 0; transition: opacity 0.6s ease; }
+  main.show { opacity: 1; }
+  #retrieve {
+    position: fixed; z-index: 4;
+    left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    font: inherit;
+    font-size: clamp(1rem, 2.2vw, 1.3rem);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--green);
+    background: rgba(5, 9, 13, 0.85);
+    border: 2px solid var(--green);
+    border-radius: 6px;
+    padding: 1em 2em;
+    cursor: pointer;
+    box-shadow: 0 0 18px var(--green-dim), inset 0 0 12px var(--green-dim);
+    transition: background 0.2s, color 0.2s, opacity 0.4s;
+  }
+  #retrieve:hover { background: var(--green); color: var(--bg); }
+  #retrieve.glitch { animation: glitch 0.18s steps(2) 1; }
+  @keyframes glitch {
+    0%   { filter: hue-rotate(90deg); clip-path: inset(20% 0 40% 0); }
+    50%  { filter: hue-rotate(-90deg); clip-path: inset(50% 0 10% 0); }
+    100% { filter: none; clip-path: none; }
+  }
+  #retrieve.gone { opacity: 0; pointer-events: none; }
 </style>
 </head>
 <body>
 <canvas id="rain"></canvas>
 <div class="vignette"></div>
-<main>
+<button id="retrieve">&gt; Retrieve Message</button>
+<main id="main">
   <div class="prompt">user@prod:~$ git pull origin main <span class="ok">✔</span></div>
   <h1><span id="text"></span><span class="cursor"></span></h1>
   <div class="status" id="status"><span class="dot"></span> status: pending &middot; priority: HIGH</div>
@@ -133,7 +163,32 @@
       document.getElementById('status').classList.add('show');
     }
   }
-  setTimeout(type, 700);
+  // "Retrieve Message" button that teleports away 5 times before giving in
+  const btn = document.getElementById('retrieve');
+  let teleports = 0;
+  function teleport() {
+    teleports++;
+    const r = btn.getBoundingClientRect();
+    const margin = 16;
+    const x = margin + r.width / 2 + Math.random() * (innerWidth - r.width - margin * 2);
+    const y = margin + r.height / 2 + Math.random() * (innerHeight - r.height - margin * 2);
+    btn.style.left = x + 'px';
+    btn.style.top = y + 'px';
+    btn.classList.remove('glitch');
+    void btn.offsetWidth; // restart animation
+    btn.classList.add('glitch');
+  }
+  // Mouse: dodge as soon as the cursor touches it
+  btn.addEventListener('pointerenter', (e) => {
+    if (e.pointerType === 'mouse' && teleports < 5) teleport();
+  });
+  // Touch / keyboard (no hover possible): dodge on tap instead
+  btn.addEventListener('click', () => {
+    if (teleports < 5) { teleport(); return; }
+    btn.classList.add('gone');
+    document.getElementById('main').classList.add('show');
+    setTimeout(type, 700);
+  });
 </script>
 </body>
 </html>
