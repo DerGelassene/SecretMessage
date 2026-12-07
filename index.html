@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A new Test is available</title>
+<meta property="og:title" content="Incoming transmission…">
+<meta property="og:description" content="You have 1 unread notification.">
+<style>
+  :root {
+    --bg: #05090d;
+    --green: #39ff88;
+    --green-dim: rgba(57, 255, 136, 0.35);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); }
+  body {
+    font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: var(--green);
+  }
+  canvas { position: fixed; inset: 0; z-index: 0; }
+  .vignette {
+    position: fixed; inset: 0; z-index: 1; pointer-events: none;
+    background: radial-gradient(ellipse at center, rgba(5,9,13,0.55) 0%, rgba(5,9,13,0.85) 55%, rgba(5,9,13,0.97) 100%);
+  }
+  .scanlines {
+    position: fixed; inset: 0; z-index: 3; pointer-events: none;
+    background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0 2px, rgba(0,0,0,0.18) 2px 3px);
+  }
+  main {
+    position: relative; z-index: 2;
+    height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 2rem;
+  }
+  .prompt {
+    font-size: clamp(0.8rem, 1.6vw, 1rem);
+    opacity: 0.7;
+    margin-bottom: 1.5rem;
+    letter-spacing: 0.05em;
+  }
+  .prompt .ok { color: #8be9fd; }
+  h1 {
+    font-size: clamp(2.2rem, 7.5vw, 6.5rem);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    color: #eafff3;
+    text-shadow:
+      0 0 8px var(--green),
+      0 0 24px var(--green-dim),
+      0 0 60px var(--green-dim);
+    min-height: 1.1em;
+  }
+  h1 .cursor {
+    display: inline-block;
+    width: 0.55em; height: 0.9em;
+    margin-left: 0.08em;
+    vertical-align: -0.08em;
+    background: var(--green);
+    box-shadow: 0 0 12px var(--green);
+    animation: blink 1s steps(1) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+  .status {
+    margin-top: 2rem;
+    font-size: clamp(0.75rem, 1.4vw, 0.95rem);
+    opacity: 0;
+    transition: opacity 0.8s ease;
+    display: flex; gap: 0.6rem; align-items: center;
+  }
+  .status.show { opacity: 0.8; }
+  .dot {
+    width: 0.6em; height: 0.6em; border-radius: 50%;
+    background: var(--green); box-shadow: 0 0 10px var(--green);
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes pulse { 50% { transform: scale(0.6); opacity: 0.5; } }
+</style>
+</head>
+<body>
+<canvas id="rain"></canvas>
+<div class="vignette"></div>
+<main>
+  <div class="prompt">user@prod:~$ git pull origin main <span class="ok">✔</span></div>
+  <h1><span id="text"></span><span class="cursor"></span></h1>
+  <div class="status" id="status"><span class="dot"></span> status: pending &middot; priority: HIGH</div>
+</main>
+<div class="scanlines"></div>
+
+<script>
+  // Matrix-style code rain
+  const canvas = document.getElementById('rain');
+  const ctx = canvas.getContext('2d');
+  const glyphs = '01{}[]()<>/=;:+-*&|!?#$%@アイウエオカキクケコサシスセソ'.split('');
+  let cols, drops, size;
+
+  function resize() {
+    canvas.width = innerWidth;
+    canvas.height = innerHeight;
+    size = innerWidth < 600 ? 14 : 18;
+    cols = Math.ceil(canvas.width / size);
+    drops = Array.from({ length: cols }, () => Math.random() * -canvas.height / size);
+  }
+  resize();
+  addEventListener('resize', resize);
+
+  function draw() {
+    ctx.fillStyle = 'rgba(5, 9, 13, 0.08)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.font = size + 'px monospace';
+    for (let i = 0; i < cols; i++) {
+      const ch = glyphs[Math.floor(Math.random() * glyphs.length)];
+      const y = drops[i] * size;
+      ctx.fillStyle = Math.random() > 0.97 ? '#d8ffe8' : '#1fbf63';
+      ctx.fillText(ch, i * size, y);
+      if (y > canvas.height && Math.random() > 0.975) drops[i] = 0;
+      drops[i] += 0.5;
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
+
+  // Typewriter headline
+  const message = 'A new Test is available';
+  const el = document.getElementById('text');
+  let i = 0;
+  function type() {
+    if (i <= message.length) {
+      el.textContent = message.slice(0, i++);
+      setTimeout(type, 70 + Math.random() * 70);
+    } else {
+      document.getElementById('status').classList.add('show');
+    }
+  }
+  setTimeout(type, 700);
+</script>
+</body>
+</html>
