@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Das große Glücksrad</title>
+<meta property="og:title" content="Du hast gewonnen! 🎁">
+<meta property="og:description" content="Dreh jetzt am Glücksrad und hol dir deinen Preis ab.">
+<style>
+  :root {
+    --w: min(68vh, 90vw, 560px);
+    --gold1: #fff6c2;
+    --gold2: #ffd34d;
+    --gold3: #d99a00;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: #fff;
+    background:
+      radial-gradient(ellipse at 50% 30%, rgba(255, 200, 80, 0.18), transparent 60%),
+      radial-gradient(ellipse at 50% 120%, #3b0a6b 0%, #14052b 55%, #07020f 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2.5vh;
+    user-select: none;
+  }
+
+  h1 {
+    font-size: clamp(1.8rem, 6vh, 3.4rem);
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: linear-gradient(180deg, var(--gold1), var(--gold2) 50%, var(--gold3));
+    -webkit-background-clip: text; background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 14px rgba(255, 200, 60, 0.45));
+  }
+
+  .wheel-wrap { position: relative; width: var(--w); height: var(--w); }
+  .wheel-wrap svg { width: 100%; height: 100%; overflow: visible;
+    filter: drop-shadow(0 12px 40px rgba(0, 0, 0, 0.6)); }
+
+  .seg-label {
+    font-size: 12px; font-weight: 800; fill: #fff;
+    paint-order: stroke; stroke: rgba(0, 0, 0, 0.35); stroke-width: 3px;
+  }
+  .bulb { fill: #fff3b0; animation: bulb 0.8s steps(1) infinite; }
+  .bulb.odd { animation-delay: 0.4s; }
+  @keyframes bulb { 50% { fill: #7a5a00; } }
+  #pointer { transform-box: fill-box; transform-origin: 50% 0%; }
+
+  #hand {
+    position: fixed; left: 0; top: 0;
+    font-size: calc(var(--w) * 0.22);
+    line-height: 1;
+    transform: translate(-200vw, 0);
+    filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.5));
+    pointer-events: none;
+    z-index: 9;
+  }
+
+  /* ---------- Fake "near win" popup ---------- */
+  #nearwin {
+    position: fixed; inset: 0; z-index: 8;
+    display: flex; align-items: center; justify-content: center;
+    pointer-events: none;
+  }
+  #nearBackdrop {
+    position: absolute; inset: 0;
+    background: rgba(8, 2, 20, 0.7);
+    backdrop-filter: blur(4px);
+    opacity: 0; transition: opacity 0.4s ease;
+  }
+  #nearwin.show #nearBackdrop { opacity: 1; }
+  #nearBox {
+    position: relative; text-align: center; padding: 1rem 2rem;
+    transform: scale(0);
+  }
+  #nearwin.show #nearBox { animation: pop 0.6s cubic-bezier(.2, 1.6, .4, 1) forwards; }
+  .near-kicker {
+    font-size: clamp(1.2rem, 4vw, 2rem); font-weight: 800; letter-spacing: 0.05em;
+    margin-bottom: 0.2em;
+  }
+  .near-prize {
+    font-size: clamp(2.6rem, 11vw, 8rem);
+    font-weight: 900; line-height: 1.05; white-space: nowrap;
+    background: linear-gradient(180deg, var(--gold1), var(--gold2) 50%, var(--gold3));
+    -webkit-background-clip: text; background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 24px rgba(255, 200, 60, 0.6));
+  }
+
+  #status {
+    min-height: 1.6em;
+    font-size: clamp(1rem, 2.6vh, 1.3rem);
+    font-weight: 600;
+    opacity: 0.9;
+    text-align: center;
+    padding: 0 1rem;
+  }
+
+  #spin {
+    font: inherit;
+    font-size: clamp(1.1rem, 3vh, 1.5rem);
+    font-weight: 900;
+    letter-spacing: 0.12em;
+    color: #3a2400;
+    background: linear-gradient(180deg, var(--gold1), var(--gold2) 45%, var(--gold3));
+    border: none;
+    border-radius: 999px;
+    padding: 0.8em 2.6em;
+    cursor: pointer;
+    box-shadow: 0 6px 0 #8a5d00, 0 10px 30px rgba(255, 190, 40, 0.45);
+    transition: transform 0.1s, box-shadow 0.1s, opacity 0.4s;
+    animation: breathe 1.6s ease-in-out infinite;
+  }
+  #spin:active { transform: translateY(4px); box-shadow: 0 2px 0 #8a5d00, 0 6px 20px rgba(255, 190, 40, 0.4); }
+  #spin:disabled { opacity: 0; pointer-events: none; animation: none; }
+  @keyframes breathe { 50% { transform: scale(1.05); } }
+
+  /* ---------- Win overlay ---------- */
+  #win {
+    position: fixed; inset: 0; z-index: 10;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(8, 2, 20, 0.82);
+    backdrop-filter: blur(6px);
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.5s ease;
+    overflow: hidden;
+  }
+  #win.show { opacity: 1; pointer-events: auto; }
+  .rays {
+    position: absolute; width: 220vmax; height: 220vmax;
+    background: repeating-conic-gradient(from 0deg, rgba(255, 210, 80, 0.16) 0deg 10deg, transparent 10deg 20deg);
+    -webkit-mask: radial-gradient(circle, #000 0%, transparent 45%);
+            mask: radial-gradient(circle, #000 0%, transparent 45%);
+    animation: spinrays 18s linear infinite;
+  }
+  @keyframes spinrays { to { transform: rotate(360deg); } }
+  .win-content { position: relative; text-align: center; padding: 2rem; }
+  .win-kicker {
+    font-size: clamp(1.2rem, 4vw, 2rem); font-weight: 800;
+    letter-spacing: 0.05em; margin-bottom: 0.4em;
+    opacity: 0; transform: translateY(20px);
+  }
+  .win-sub { font-size: clamp(1rem, 2.6vw, 1.3rem); opacity: 0; margin-bottom: 0.3em; }
+  .win-prize {
+    font-size: clamp(3rem, 13vw, 9.5rem);
+    font-weight: 900; line-height: 1.05; letter-spacing: -0.02em;
+    background: linear-gradient(100deg, var(--gold3) 0%, var(--gold2) 30%, #fffbe6 45%, var(--gold2) 60%, var(--gold3) 100%);
+    background-size: 250% 100%;
+    -webkit-background-clip: text; background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 24px rgba(255, 200, 60, 0.6));
+    transform: scale(0);
+  }
+  #win.show .win-kicker { animation: rise 0.6s 0.2s ease-out forwards; }
+  #win.show .win-sub    { animation: fade 0.6s 0.6s ease-out forwards; }
+  #win.show .win-prize  { animation: pop 0.9s 0.9s cubic-bezier(.2, 1.6, .4, 1) forwards, shine 2.5s 1.8s linear infinite; }
+  @keyframes rise { to { opacity: 1; transform: none; } }
+  @keyframes fade { to { opacity: 0.85; } }
+  @keyframes pop  { to { transform: scale(1); } }
+  @keyframes shine { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+
+  .sparkle {
+    position: absolute; color: #fff6c2; pointer-events: none;
+    text-shadow: 0 0 10px #ffd34d, 0 0 20px #ffb000;
+    opacity: 0;
+  }
+  #win.show .sparkle { animation: twinkle var(--d) var(--delay) ease-in-out infinite; }
+  @keyframes twinkle {
+    0%, 100% { opacity: 0; transform: scale(0.2) rotate(0deg); }
+    50%      { opacity: 1; transform: scale(1) rotate(90deg); }
+  }
+
+  #confetti { position: fixed; inset: 0; z-index: 11; pointer-events: none; }
+</style>
+</head>
+<body>
+
+<h1>Das große Glücksrad</h1>
+
+<div class="wheel-wrap">
+  <svg viewBox="-260 -260 520 520" id="svg">
+    <defs>
+      <linearGradient id="rimGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#fff1a8"/>
+        <stop offset="0.5" stop-color="#e0a100"/>
+        <stop offset="1" stop-color="#8a5d00"/>
+      </linearGradient>
+      <radialGradient id="hubGrad">
+        <stop offset="0" stop-color="#fff6c2"/>
+        <stop offset="1" stop-color="#c88a00"/>
+      </radialGradient>
+    </defs>
+    <circle r="246" fill="url(#rimGrad)"/>
+    <circle r="230" fill="#1a0833"/>
+    <g id="wheel"></g>
+    <g id="bulbs"></g>
+    <circle r="38" fill="url(#hubGrad)" stroke="#8a5d00" stroke-width="4"/>
+    <text y="10" text-anchor="middle" font-size="30">⭐</text>
+    <polygon id="pointer" points="-18,-262 18,-262 0,-214" fill="#ff2e4d" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>
+  </svg>
+</div>
+<div id="hand">👆</div>
+
+<div id="nearwin">
+  <div id="nearBackdrop"></div>
+  <div id="nearBox">
+    <div class="near-kicker">🎉 Du hast gewonnen: 🎉</div>
+    <div class="near-prize">💰 1 MILLION € 💰</div>
+  </div>
+</div>
+
+<div id="status">Dreh am Rad und gewinne einen von 20 Traumpreisen!</div>
+<button id="spin">DREHEN!</button>
+
+<div id="win">
+  <div class="rays"></div>
+  <div class="win-content" id="winContent">
+    <div class="win-kicker">🎉 Herzlichen Glückwunsch! 🎉</div>
+    <div class="win-sub">Du hast gewonnen:</div>
+    <div class="win-prize">Neuer E-Test</div>
+  </div>
+</div>
+<canvas id="confetti"></canvas>
+
+<script>
+  // ---------- Wheel setup ----------
+  const prizes = [
+    'AIDA Kreuzfahrt', 'Ford Mustang', '1000 € Amazon-Gutschein', 'Weltreise für 2',
+    'PlayStation 5', 'Lebenslang Pizza', '10.000 € in bar', 'Luxus-Uhr',
+    'Malediven-Urlaub', 'Gaming-PC', 'Neuer E-Test', '💰 1 MILLION € 💰',
+    'Jahresvorrat Club-Mate', 'Eigene Insel', 'Privatjet-Flug', '65" OLED-TV',
+    '1 Bitcoin', 'Festival-VIP-Tickets', 'Neues Smartphone', 'Rente mit 35'
+  ];
+  const colors = ['#ff4d6d', '#ff9f1c', '#06d6a0', '#3a86ff', '#8338ec'];
+  const N = prizes.length, S = 360 / N, R = 226;
+  const TARGET = prizes.indexOf('Neuer E-Test');
+  const NS = 'http://www.w3.org/2000/svg';
+  const wheel = document.getElementById('wheel');
+  const pt = (r, a) => [r * Math.sin(a * Math.PI / 180), -r * Math.cos(a * Math.PI / 180)];
+
+  prizes.forEach((label, i) => {
+    const [x0, y0] = pt(R, i * S), [x1, y1] = pt(R, (i + 1) * S);
+    const path = document.createElementNS(NS, 'path');
+    path.setAttribute('d', `M0,0 L${x0},${y0} A${R},${R} 0 0 1 ${x1},${y1} Z`);
+    path.setAttribute('fill', colors[i % colors.length]);
+    path.setAttribute('stroke', 'rgba(255,255,255,0.55)');
+    path.setAttribute('stroke-width', '1.5');
+    wheel.appendChild(path);
+
+    const text = document.createElementNS(NS, 'text');
+    text.setAttribute('class', 'seg-label');
+    text.setAttribute('transform', `rotate(${(i + 0.5) * S - 90}) translate(${R - 12},0)`);
+    text.setAttribute('text-anchor', 'end');
+    text.setAttribute('dominant-baseline', 'middle');
+    text.textContent = label;
+    wheel.appendChild(text);
+  });
+
+  const bulbs = document.getElementById('bulbs');
+  for (let i = 0; i < 40; i++) {
+    const [x, y] = pt(238, i * 9);
+    const c = document.createElementNS(NS, 'circle');
+    c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', 4.5);
+    c.setAttribute('class', 'bulb' + (i % 2 ? ' odd' : ''));
+    bulbs.appendChild(c);
+  }
+
+  // ---------- Sound (tiny WebAudio blips) ----------
+  let actx = null;
+  function beep(freq, dur, when = 0, vol = 0.12, type = 'triangle') {
+    if (!actx) return;
+    const t = actx.currentTime + when;
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(actx.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+  function fanfare() {
+    [523, 659, 784, 1047].forEach((f, i) => beep(f, i === 3 ? 0.9 : 0.18, i * 0.13, 0.15, 'square'));
+  }
+
+  // ---------- Rotation ----------
+  const pointer = document.getElementById('pointer');
+  let rot = 0, lastIdx = -1;
+  function setRot(d) {
+    rot = d;
+    wheel.setAttribute('transform', `rotate(${d})`);
+    const idx = Math.floor((((-d) % 360) + 360) % 360 / S);
+    if (idx !== lastIdx) {
+      lastIdx = idx;
+      beep(1100, 0.04, 0, 0.08);
+      pointer.animate([{ transform: 'rotate(-22deg)' }, { transform: 'rotate(0deg)' }],
+                      { duration: 140, easing: 'ease-out' });
+    }
+  }
+  function animateRot(to, dur, ease) {
+    const from = rot;
+    return new Promise(res => {
+      const t0 = performance.now();
+      (function frame(now) {
+        const p = Math.min(1, (now - t0) / dur);
+        setRot(from + (to - from) * ease(p));
+        p < 1 ? requestAnimationFrame(frame) : res();
+      })(t0);
+    });
+  }
+  const easeOutQuart = p => 1 - Math.pow(1 - p, 4);
+  const easeInOut = p => p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  // ---------- The show ----------
+  const status = document.getElementById('status');
+  const hand = document.getElementById('hand');
+  const btn = document.getElementById('spin');
+
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+    status.textContent = 'Das Rad dreht sich … 🤞';
+
+    // 1) Spin and stop just barely on the field BEFORE the E-Test
+    //    (pointer passes segments in descending order while turning clockwise)
+    const stopAngle = (TARGET + 1) * S + 0.12 * S;           // wheel-frame angle under pointer
+    const target = (360 - stopAngle) % 360;
+    const delta = (target - (rot % 360) + 360) % 360;
+    await animateRot(rot + 360 * 7 + delta, 7000, easeOutQuart);
+
+    // 2) Fake win: "1 MILLION €" pops up big
+    status.textContent = '';
+    const nearwin = document.getElementById('nearwin');
+    const nearBox = document.getElementById('nearBox');
+    nearwin.classList.add('show');
+    beep(784, 0.15, 0, 0.13, 'square'); beep(1047, 0.4, 0.13, 0.13, 'square');
+    await sleep(1500);
+
+    // 3) A hand comes in from off-screen and shoves the popup away
+    const hw = hand.offsetWidth, hh = hand.offsetHeight;
+    let cur = `translate(${-hw - 60}px, ${innerHeight / 2 - hh / 2}px) rotate(90deg)`;
+    const move = (x, y, r, duration, easing) => {
+      const next = `translate(${x}px, ${y}px) rotate(${r}deg)`;
+      const a = hand.animate([{ transform: cur }, { transform: next }], { duration, easing, fill: 'forwards' });
+      cur = next;
+      return a.finished;
+    };
+    const pr = nearBox.getBoundingClientRect();
+    const pushX = pr.left - hw * 0.9, pushY = pr.top + pr.height / 2 - hh / 2;
+    await move(pushX, pushY, 90, 450, 'cubic-bezier(.2,.8,.3,1)');      // finger touches the popup
+    nearBox.animate(
+      [{ transform: 'scale(1)' }, { transform: 'translateX(120vw) rotate(25deg) scale(1)' }],
+      { duration: 650, easing: 'cubic-bezier(.5,0,.9,.5)', fill: 'forwards' }
+    );
+    document.getElementById('nearBackdrop').style.opacity = 0;
+    await move(pushX + innerWidth * 0.25, pushY, 90, 300, 'ease-out');   // shove!
+    status.textContent = 'Moment mal … 🤨';
+
+    // 4) The same hand goes over to the wheel …
+    const wr = document.querySelector('.wheel-wrap').getBoundingClientRect();
+    const W = wr.width;
+    const wx = wr.left - W * 0.13, wy = wr.top + W * 0.47;
+    await move(wx, wy, 12, 700, 'ease-in-out');
+    await sleep(250);
+
+    // 5) … and nudges it one field further
+    const nudge = 0.62 * S;
+    move(wx + hw * 0.06, wy - hh * 0.45, 4, 700, 'ease-in-out');
+    await animateRot(rot + nudge, 900, easeInOut);
+    await sleep(250);
+    move(-hw - 60, wy - hh * 0.45, 4, 700, 'ease-in');
+
+    status.textContent = '…';
+    await sleep(900);
+
+    // 4) Big reveal
+    reveal();
+  });
+
+  // ---------- Reveal: sparkles + confetti ----------
+  function reveal() {
+    const content = document.getElementById('winContent');
+    for (let i = 0; i < 22; i++) {
+      const s = document.createElement('span');
+      s.className = 'sparkle';
+      s.textContent = Math.random() > 0.5 ? '✦' : '✧';
+      s.style.left = (Math.random() * 110 - 5) + '%';
+      s.style.top = (Math.random() * 120 - 10) + '%';
+      s.style.fontSize = (14 + Math.random() * 30) + 'px';
+      s.style.setProperty('--d', (1.2 + Math.random() * 1.5) + 's');
+      s.style.setProperty('--delay', (0.8 + Math.random() * 2) + 's');
+      content.appendChild(s);
+    }
+    document.getElementById('win').classList.add('show');
+    setTimeout(() => { fanfare(); startConfetti(); }, 900);
+  }
+
+  function startConfetti() {
+    const cv = document.getElementById('confetti');
+    const c = cv.getContext('2d');
+    const resize = () => { cv.width = innerWidth; cv.height = innerHeight; };
+    resize(); addEventListener('resize', resize);
+    const cols = ['#ffd34d', '#ff4d6d', '#06d6a0', '#3a86ff', '#8338ec', '#ffffff', '#ff9f1c'];
+    const parts = [];
+    const make = (x, y, vx, vy) => parts.push({
+      x, y, vx, vy, r: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.3,
+      w: 6 + Math.random() * 6, h: 8 + Math.random() * 10,
+      col: cols[Math.floor(Math.random() * cols.length)], wob: Math.random() * 10
+    });
+    // initial burst from the center
+    for (let i = 0; i < 220; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 6 + Math.random() * 12;
+      make(cv.width / 2, cv.height / 2, Math.cos(a) * sp, Math.sin(a) * sp - 6);
+    }
+    (function frame() {
+      c.clearRect(0, 0, cv.width, cv.height);
+      if (parts.length < 260) make(Math.random() * cv.width, -20, (Math.random() - 0.5) * 2, 2 + Math.random() * 2);
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const p = parts[i];
+        p.vx *= 0.985; p.vy = p.vy * 0.985 + 0.25;
+        p.wob += 0.1;
+        p.x += p.vx + Math.sin(p.wob) * 0.8; p.y += p.vy; p.r += p.vr;
+        if (p.y > cv.height + 30) { parts.splice(i, 1); continue; }
+        c.save();
+        c.translate(p.x, p.y); c.rotate(p.r);
+        c.fillStyle = p.col;
+        c.fillRect(-p.w / 2, -p.h / 2 * Math.abs(Math.cos(p.wob)), p.w, p.h * Math.abs(Math.cos(p.wob)));
+        c.restore();
+      }
+      requestAnimationFrame(frame);
+    })();
+  }
+</script>
+</body>
+</html>
